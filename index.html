@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>AMK Field Inspection Report — Vehicle Valuation</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b365d'/%3E%3Ctext x='32' y='41' font-family='Arial,sans-serif' font-size='22' font-weight='bold' fill='white' text-anchor='middle'%3EAMK%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">AMK</div>
+        <div>
+          <h1>Vehicle Field Inspection Report</h1>
+          <p class="subtitle">AMK Associates / Advisory Limited &middot; Universal Format (CBPLC &amp; BBPLC)</p>
+        </div>
+      </div>
+      <div class="progress-wrap" aria-live="polite">
+        <div class="progress-meta">
+          <span id="progressLabel">0 / 0 Required Completed</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="progressBar" class="progress-fill" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Validation Error Summary (hidden until invalid submit) -->
+    <section id="errorBanner" class="alert alert-error hidden" role="alert">
+      <div class="alert-header">
+        <strong>⚠️ Missing Required Fields (<span id="missingCount">0</span>)</strong>
+        <button type="button" id="closeErrorBtn" class="btn-icon" aria-label="Close">✕</button>
+      </div>
+      <p class="alert-sub">Please complete every highlighted field below before generating the PDF. Tap any item to jump to it:</p>
+      <ul id="missingList" class="missing-list"></ul>
+    </section>
+
+    <!-- Success Banner (shown after PDF generated) -->
+    <section id="successBanner" class="alert alert-success hidden" role="status">
+      <div class="alert-header">
+        <strong>✅ Field Report PDF Generated!</strong>
+        <button type="button" id="closeSuccessBtn" class="btn-icon" aria-label="Close">✕</button>
+      </div>
+      <p id="successMsg" class="alert-sub">Your PDF has been downloaded and is ready to attach in the Field Report folder.</p>
+    </section>
+
+    <form id="fieldReportForm" novalidate>
+      <!-- Dynamic sections rendered by app.js -->
+      <div id="formSections"></div>
+
+      <!-- Sticky Bottom Action Bar -->
+      <div class="action-bar">
+        <button type="button" id="resetBtn" class="btn btn-secondary">🗑️ Clear Form</button>
+        <button type="submit" id="submitBtn" class="btn btn-primary">
+          <span>📄 Submit &amp; Download PDF</span>
+        </button>
+      </div>
+    </form>
+  </main>
+
+  <footer class="footer">
+    <p>AMK Associates Limited &middot; Auto-draft saved locally on this device</p>
+  </footer>
+
+  <!-- jsPDF + AutoTable for crisp, selectable-text A4 PDF generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="app.js"></script>
+</body>
+</html>
