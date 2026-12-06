@@ -588,24 +588,24 @@ function drawOptionCheckboxes(doc, cell, items) {
       doc.setFontSize(8.4);
 
       if (it.checked) {
-        // Filled AMK Navy rounded box + crisp white vector checkmark (✓)
-        doc.setFillColor(27, 54, 93);
-        doc.setDrawColor(27, 54, 93);
-        doc.setLineWidth(0.25);
-        doc.roundedRect(curX, boxY, boxSize, boxSize, 0.5, 0.5, "FD");
+        // Ink-saver clean white outlined box + crisp dark vector checkmark (✓)
+        doc.setFillColor(255, 255, 255);
+        doc.setDrawColor(15, 23, 42);
+        doc.setLineWidth(0.32);
+        doc.roundedRect(curX, boxY, boxSize, boxSize, 0.45, 0.45, "FD");
 
-        doc.setDrawColor(255, 255, 255);
-        doc.setLineWidth(0.48);
-        doc.line(curX + 0.65, boxY + 1.55, curX + 1.25, boxY + 2.25);
-        doc.line(curX + 1.25, boxY + 2.25, curX + 2.4, boxY + 0.78);
+        doc.setDrawColor(15, 23, 42);
+        doc.setLineWidth(0.52);
+        doc.line(curX + 0.62, boxY + 1.55, curX + 1.22, boxY + 2.25);
+        doc.line(curX + 1.22, boxY + 2.25, curX + 2.42, boxY + 0.72);
 
         doc.setTextColor(15, 23, 42);
       } else {
         // Clean empty checkbox border
         doc.setFillColor(255, 255, 255);
         doc.setDrawColor(148, 163, 184);
-        doc.setLineWidth(0.25);
-        doc.roundedRect(curX, boxY, boxSize, boxSize, 0.5, 0.5, "FD");
+        doc.setLineWidth(0.2);
+        doc.roundedRect(curX, boxY, boxSize, boxSize, 0.45, 0.45, "FD");
 
         doc.setTextColor(71, 85, 105);
       }
@@ -628,21 +628,21 @@ function generateFieldReportPDF() {
     vals[f.id] = readFieldValue(f);
   });
 
-  const navy = [27, 54, 93];
-  const headerBg = [235, 241, 248];
+  const inkDark = [15, 23, 42];
   const marginX = 12;
 
-  // Title Header
+  // Clean Ink-Saver Title Header (zero dark background bars!)
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(13);
-  doc.setTextColor(...navy);
+  doc.setFontSize(12.5);
+  doc.setTextColor(...inkDark);
   doc.text("AMK ASSOCIATES / ADVISORY LIMITED", 105, 13, { align: "center" });
-  doc.setFontSize(10.5);
-  doc.setTextColor(30, 41, 59);
-  doc.text("Annexure-I — Vehicle Field Inspection Report", 105, 19, { align: "center" });
-  doc.setDrawColor(...navy);
-  doc.setLineWidth(0.5);
-  doc.line(marginX, 21.5, 210 - marginX, 21.5);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  doc.setTextColor(51, 65, 85);
+  doc.text("Annexure-I — Vehicle Field Inspection Report", 105, 18.5, { align: "center" });
+  doc.setDrawColor(148, 163, 184);
+  doc.setLineWidth(0.25);
+  doc.line(marginX, 21, 210 - marginX, 21);
 
   const tableBase = {
     theme: "grid",
@@ -652,21 +652,24 @@ function generateFieldReportPDF() {
       fontSize: 8.4,
       cellPadding: { top: 1.6, right: 2.2, bottom: 1.6, left: 2.2 },
       textColor: [15, 23, 42],
+      fillColor: [255, 255, 255],
       lineColor: [148, 163, 184],
-      lineWidth: 0.2,
+      lineWidth: 0.18,
       valign: "middle",
       minCellHeight: 5.8,
     },
     headStyles: {
-      fillColor: navy,
-      textColor: [255, 255, 255],
+      fillColor: [255, 255, 255],
+      textColor: [15, 23, 42],
       fontStyle: "bold",
       fontSize: 8.8,
+      lineColor: [100, 116, 139],
+      lineWidth: 0.25,
     },
     columnStyles: {
-      0: { cellWidth: 56, fontStyle: "bold", fillColor: [248, 250, 252] },
-      1: { cellWidth: 5, halign: "center" },
-      2: { cellWidth: 125 },
+      0: { cellWidth: 56, fontStyle: "normal", fillColor: [255, 255, 255] },
+      1: { cellWidth: 5, halign: "center", fillColor: [255, 255, 255] },
+      2: { cellWidth: 125, fillColor: [255, 255, 255] },
     },
     didDrawCell: (data) => {
       if (data.section === "body" && data.column.index === 2) {
@@ -776,7 +779,7 @@ function generateFieldReportPDF() {
     head: [["Maximum Price (BDT)", "Assessed Price (BDT)"]],
     body: [
       [pr.max || "—", pr.assessed || "—"],
-      [{ content: `Remarks: ${rem || "—"}`, colSpan: 2, styles: { fillColor: headerBg, fontStyle: "normal" } }],
+      [{ content: `Remarks: ${rem || "—"}`, colSpan: 2, styles: { fillColor: [255, 255, 255], fontStyle: "normal" } }],
     ],
   });
 
