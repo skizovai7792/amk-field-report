@@ -82,13 +82,12 @@ const FORM_SCHEMA = [
   {
     id: "particulars",
     title: "5. Inspection Particulars",
-    badge: "6 Items",
+    badge: "5 Items",
     fields: [
       { id: "inspection_date", label: "Date of Inspection", type: "date", required: true },
       { id: "inspection_time", label: "Inspection Time", type: "text", required: true, placeholder: "e.g. 12:40 PM" },
       { id: "location", label: "Location", type: "text", required: true, placeholder: "e.g. Plot #1, Road #2/1, Banani, Dhaka" },
       { id: "contact_person", label: "Contact person presented", type: "text", required: true, placeholder: "e.g. Mr. Mahfuz Haider (01686-639654)" },
-      { id: "selfie_with", label: "Selfie with", type: "text", required: true, placeholder: "e.g. Mr. Mahfuz Haider (Seller's Representative)" },
       { id: "verification_agent", label: "Name of Verification Agent", type: "text", required: true, defaultValue: "AMK Associates Limited", placeholder: "e.g. AMK Associates Limited (Mr. Roknuzzaman)" },
     ],
   },
