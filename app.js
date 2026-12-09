@@ -145,9 +145,10 @@ function getDefaultFieldValue(f) {
 }
 
 const _SESSION_NONCE = Math.random().toString(36).slice(2, 8);
-// `readonly` until touch/focus stops Chrome Desktop & Android from attaching autofill history popups!
+// Per-session randomized `name` + autocomplete="off" blocks browser form-history dropdowns
+// while keeping 1-tap virtual keyboard & mobile "Next" key navigation 100% smooth on Android & iOS!
 const _NO_AUTOFILL_TEXT_ATTRS =
-  'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-autocomplete="none" readonly onfocus="this.removeAttribute(\'readonly\')" onpointerdown="this.removeAttribute(\'readonly\')" ontouchstart="this.removeAttribute(\'readonly\')"';
+  'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-autocomplete="none"';
 const _NO_AUTOFILL_DATE_ATTRS = 'autocomplete="off"';
 
 function renderForm() {
@@ -291,7 +292,7 @@ function restoreActiveSession() {
     if (v === undefined || v === null) return;
     if (f.type === "text" || f.type === "date" || f.type === "textarea") {
       const el = document.getElementById(`inp_${f.id}`);
-      if (el && v) el.value = v;
+      if (el && typeof v === "string") el.value = v;
     } else if (f.type === "radio" && v.selected) {
       const inp = document.querySelector(`input[name="${f.id}"][value="${CSS.escape(v.selected)}"]`);
       if (inp) inp.checked = true;
@@ -852,7 +853,30 @@ document.addEventListener("DOMContentLoaded", () => {
 function initPWA() {
   const statusPill = document.getElementById("offlineStatusPill");
   const installBtn = document.getElementById("installAppBtn");
-  let deferredPrompt = null;
+  const modal = document.getElementById("installHelpModal");
+  const closeModalBtn = document.getElementById("closeInstallModalBtn");
+  const okModalBtn = document.getElementById("okInstallModalBtn");
+
+  if (typeof window.__amkApplyAppMobileLock === "function") {
+    window.__amkApplyAppMobileLock(true);
+  }
+
+  function isStandaloneApp() {
+    return typeof window.__amkIsStandaloneApp === "function"
+      ? window.__amkIsStandaloneApp()
+      : window.matchMedia("(display-mode: standalone)").matches ||
+          window.navigator.standalone === true;
+  }
+
+  function syncInstallButtonVisibility() {
+    if (!installBtn) return;
+    if (isStandaloneApp()) {
+      installBtn.classList.add("hidden");
+    } else {
+      // ALWAYS keep Install App visible in Browser mode (never randomly disappear!)
+      installBtn.classList.remove("hidden");
+    }
+  }
 
   function updateNetworkPill() {
     if (!statusPill) return;
@@ -868,14 +892,16 @@ function initPWA() {
   }
 
   updateNetworkPill();
+  syncInstallButtonVisibility();
   window.addEventListener("online", updateNetworkPill);
   window.addEventListener("offline", updateNetworkPill);
+  window.addEventListener("amk-install-ready", syncInstallButtonVisibility);
 
   // Register Offline Service Worker (relative path for GitHub Pages subpath compatibility)
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
       navigator.serviceWorker
-        .register("./sw.js?v=5", { scope: "./" })
+        .register("./sw.js", { scope: "./" })
         .then((reg) => {
           if (navigator.onLine) reg.update().catch(() => {});
         })
@@ -883,33 +909,44 @@ function initPWA() {
     });
   }
 
-  // Capture Android / Chrome / Edge Install Prompt
-  const isStandalone =
-    window.matchMedia("(display-mode: standalone)").matches ||
-    window.navigator.standalone === true;
+  function closeHelpModal() {
+    if (modal) modal.classList.add("hidden");
+  }
 
-  window.addEventListener("beforeinstallprompt", (e) => {
-    e.preventDefault();
-    deferredPrompt = e;
-    if (installBtn && !isStandalone) {
-      installBtn.classList.remove("hidden");
-    }
-  });
+  if (closeModalBtn) closeModalBtn.addEventListener("click", closeHelpModal);
+  if (okModalBtn) okModalBtn.addEventListener("click", closeHelpModal);
+  if (modal) {
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeHelpModal();
+    });
+  }
 
   if (installBtn) {
     installBtn.addEventListener("click", async () => {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      deferredPrompt = null;
-      if (outcome === "accepted") {
-        installBtn.classList.add("hidden");
+      const promptEvent = window.__amkDeferredPrompt;
+      if (promptEvent) {
+        try {
+          promptEvent.prompt();
+          const { outcome } = await promptEvent.userChoice;
+          window.__amkDeferredPrompt = null;
+          if (outcome === "accepted" && isStandaloneApp()) {
+            installBtn.classList.add("hidden");
+          }
+          return;
+        } catch (_) {
+          window.__amkDeferredPrompt = null;
+        }
+      }
+      // Native prompt not available (already installed, iOS Safari, or Chrome Desktop-site mode) -> show clear guide modal!
+      if (modal) {
+        modal.classList.remove("hidden");
       }
     });
   }
 
   window.addEventListener("appinstalled", () => {
-    deferredPrompt = null;
-    if (installBtn) installBtn.classList.add("hidden");
+    window.__amkDeferredPrompt = null;
+    if (modal) modal.classList.add("hidden");
+    syncInstallButtonVisibility();
   });
 }

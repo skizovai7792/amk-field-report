@@ -524,3 +524,62 @@ body {
 .btn-install:active {
   transform: translateY(0);
 }
+
+/* Inside the installed Standalone App: always hide Install button & enforce true Mobile layout */
+html.amk-is-app .btn-install {
+  display: none !important;
+}
+
+html.amk-forced-mobile .topbar-inner,
+html.amk-forced-mobile .container {
+  max-width: 100% !important;
+}
+
+html.amk-forced-mobile .tire-grid {
+  grid-template-columns: repeat(2, 1fr) !important;
+}
+
+html.amk-forced-mobile .price-grid {
+  grid-template-columns: 1fr !important;
+}
+
+/* Install Helper Modal */
+.install-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.install-modal-card {
+  background: #ffffff;
+  color: var(--text);
+  border-radius: 14px;
+  max-width: 420px;
+  width: 100%;
+  padding: 18px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.25);
+}
+
+.install-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
+  color: var(--navy);
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.install-modal-body p {
+  font-size: 13.5px;
+  line-height: 1.48;
+  margin-bottom: 10px;
+  color: #334155;
+}

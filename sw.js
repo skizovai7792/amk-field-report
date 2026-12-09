@@ -4,7 +4,7 @@
  * - Cache-First for heavy immutable vendor jsPDF libraries & app icons.
  * ============================================================================ */
 
-const CACHE_NAME = "amk-field-report-pwa-v5";
+const CACHE_NAME = "amk-field-report-pwa-v7";
 
 const PRECACHE_ASSETS = [
   "./",

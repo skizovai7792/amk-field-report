@@ -2,7 +2,7 @@
   "name": "AMK Vehicle Field Inspection Report",
   "short_name": "AMK Report",
   "description": "Offline-ready digital vehicle field inspection & Eco-Print PDF generator for AMK Associates / Advisory Limited (CBPLC & BBPLC).",
-  "start_url": "./index.html",
+  "start_url": "./index.html?app=1",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
