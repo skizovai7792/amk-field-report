@@ -3,7 +3,7 @@
  * Works on GitHub Pages root OR subpath (/repo-name/) with 100% offline PDF support.
  * ============================================================================ */
 
-const CACHE_NAME = "amk-field-report-pwa-v1";
+const CACHE_NAME = "amk-field-report-pwa-v2";
 
 const PRECACHE_ASSETS = [
   "./",

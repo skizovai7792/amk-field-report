@@ -137,6 +137,9 @@ function formatDateLong(iso) {
   return `${months[mIdx]} ${String(day).padStart(2, "0")}, ${parts[0]}`;
 }
 
+const _SESSION_NONCE = Math.random().toString(36).slice(2, 8);
+const _NO_AUTOFILL_ATTRS = 'autocomplete="off" autocorrect="off" spellcheck="false"';
+
 function renderForm() {
   const container = document.getElementById("formSections");
   container.innerHTML = "";
@@ -169,9 +172,9 @@ function renderForm() {
         const inputType = f.type === "date" ? "date" : "text";
         const imode = f.inputMode ? `inputmode="${f.inputMode}"` : "";
         const val = f.defaultValue || (f.type === "date" ? getTodayISO() : f.id === "inspection_time" ? getCurrentTime12h() : "");
-        controlHtml = `<input type="${inputType}" id="inp_${f.id}" name="${f.id}" class="text-input" placeholder="${f.placeholder || ""}" value="${val}" ${imode} />`;
+        controlHtml = `<input type="${inputType}" id="inp_${f.id}" name="nofill_${f.id}_${_SESSION_NONCE}" class="text-input" placeholder="${f.placeholder || ""}" value="${val}" ${imode} ${_NO_AUTOFILL_ATTRS} />`;
       } else if (f.type === "textarea") {
-        controlHtml = `<textarea id="inp_${f.id}" name="${f.id}" class="textarea-input" placeholder="${f.placeholder || ""}"></textarea>`;
+        controlHtml = `<textarea id="inp_${f.id}" name="nofill_${f.id}_${_SESSION_NONCE}" class="textarea-input" placeholder="${f.placeholder || ""}" ${_NO_AUTOFILL_ATTRS}></textarea>`;
       } else if (f.type === "radio" || f.type === "checkbox") {
         const isMulti = f.type === "checkbox";
         const allOpts = [...f.options, "Other"];
@@ -180,7 +183,7 @@ function renderForm() {
             const safeVal = opt.replace(/"/g, "&quot;");
             return `
               <label class="opt-btn ${isMulti ? "checkbox-pill" : ""}" data-field="${f.id}" data-val="${safeVal}">
-                <input type="${isMulti ? "checkbox" : "radio"}" name="${f.id}" value="${safeVal}" />
+                <input type="${isMulti ? "checkbox" : "radio"}" name="${f.id}" value="${safeVal}" autocomplete="off" />
                 <span class="opt-dot"></span>
                 <span>${opt}</span>
               </label>
@@ -192,7 +195,7 @@ function renderForm() {
             ${pills}
           </div>
           <div class="other-input-wrap" id="other_wrap_${f.id}">
-            <input type="text" id="other_inp_${f.id}" class="text-input other-input" placeholder="Specify other value for ${f.label}..." />
+            <input type="text" id="other_inp_${f.id}" name="nofill_other_${f.id}_${_SESSION_NONCE}" class="text-input other-input" placeholder="Specify other value for ${f.label}..." ${_NO_AUTOFILL_ATTRS} />
           </div>
         `;
       } else if (f.type === "tires") {
@@ -203,7 +206,7 @@ function renderForm() {
                 (n) => `
               <div class="tire-box">
                 <label for="inp_tire_${n}">Tier ${n}</label>
-                <input type="text" id="inp_tire_${n}" name="tire_${n}" class="text-input" placeholder="e.g. 2023" inputmode="numeric" />
+                <input type="text" id="inp_tire_${n}" name="nofill_tire_${n}_${_SESSION_NONCE}" class="text-input" placeholder="e.g. 2023" inputmode="numeric" ${_NO_AUTOFILL_ATTRS} />
               </div>
             `
               )
@@ -215,11 +218,11 @@ function renderForm() {
           <div class="price-grid">
             <div>
               <label class="opt-tag" style="display:block;margin:0 0 4px 0;font-weight:600;color:#334155;" for="inp_max_price">Maximum Price (BDT)</label>
-              <input type="text" id="inp_max_price" name="max_price" class="text-input" placeholder="e.g. 35,00,000" />
+              <input type="text" id="inp_max_price" name="nofill_max_price_${_SESSION_NONCE}" class="text-input" placeholder="e.g. 35,00,000" ${_NO_AUTOFILL_ATTRS} />
             </div>
             <div>
               <label class="opt-tag" style="display:block;margin:0 0 4px 0;font-weight:600;color:#334155;" for="inp_assessed_price">Assessed Price (BDT)</label>
-              <input type="text" id="inp_assessed_price" name="assessed_price" class="text-input" placeholder="e.g. 33,50,000" />
+              <input type="text" id="inp_assessed_price" name="nofill_assessed_price_${_SESSION_NONCE}" class="text-input" placeholder="e.g. 33,50,000" ${_NO_AUTOFILL_ATTRS} />
             </div>
           </div>
         `;
@@ -238,8 +241,11 @@ function renderForm() {
     container.appendChild(card);
   });
 
+  // Always start with a completely fresh blank form on every app launch (clear any old cached draft)
+  try {
+    localStorage.removeItem(DRAFT_STORAGE_KEY);
+  } catch (_) {}
   bindEvents();
-  restoreDraft();
   updateProgress();
 }
 
@@ -273,10 +279,12 @@ function bindEvents() {
         if (oi) setTimeout(() => oi.focus(), 40);
       }
       clearRowInvalid(t.name);
-    } else if (t.name) {
-      clearRowInvalid(t.name);
+    } else {
+      const row = t.closest(".field-row");
+      if (row && row.dataset.fieldId) {
+        clearRowInvalid(row.dataset.fieldId);
+      }
     }
-    saveDraft();
     updateProgress();
   });
 
@@ -286,7 +294,6 @@ function bindEvents() {
     if (row && row.dataset.fieldId) {
       clearRowInvalid(row.dataset.fieldId);
     }
-    saveDraft();
     updateProgress();
   });
 
@@ -808,6 +815,13 @@ function generateFieldReportPDF() {
 document.addEventListener("DOMContentLoaded", () => {
   renderForm();
   initPWA();
+});
+
+// Ensure mobile bfcache restores never keep stale data from a previous session
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) {
+    renderForm();
+  }
 });
 
 /* ============================================================================

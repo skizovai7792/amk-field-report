@@ -62,7 +62,7 @@
       <p id="successMsg" class="alert-sub">Your PDF has been downloaded and is ready to attach in the Field Report folder.</p>
     </section>
 
-    <form id="fieldReportForm" novalidate>
+    <form id="fieldReportForm" autocomplete="off" novalidate>
       <!-- Dynamic sections rendered by app.js -->
       <div id="formSections"></div>
 
@@ -77,12 +77,12 @@
   </main>
 
   <footer class="footer">
-    <p>AMK Associates Limited &middot; Auto-draft saved locally on this device</p>
+    <p>AMK Associates Limited &middot; Fresh blank form on every open &middot; Works 100% offline</p>
   </footer>
 
   <!-- Local bundled jsPDF + AutoTable for 100% OFFLINE selectable-text A4 PDF generation -->
   <script src="vendor/jspdf.umd.min.js"></script>
   <script src="vendor/jspdf.plugin.autotable.min.js"></script>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
