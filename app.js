@@ -805,4 +805,72 @@ function generateFieldReportPDF() {
   return filename;
 }
 
-document.addEventListener("DOMContentLoaded", renderForm);
+document.addEventListener("DOMContentLoaded", () => {
+  renderForm();
+  initPWA();
+});
+
+/* ============================================================================
+ * 5. OFFLINE PWA ENGINE (Service Worker + Install App Button + Network Pill)
+ * ============================================================================ */
+function initPWA() {
+  const statusPill = document.getElementById("offlineStatusPill");
+  const installBtn = document.getElementById("installAppBtn");
+  let deferredPrompt = null;
+
+  function updateNetworkPill() {
+    if (!statusPill) return;
+    if (navigator.onLine) {
+      statusPill.textContent = "🟢 Online · Offline Ready";
+      statusPill.classList.remove("status-offline");
+      statusPill.classList.add("status-online");
+    } else {
+      statusPill.textContent = "🟠 Offline Mode · Working Locally";
+      statusPill.classList.remove("status-online");
+      statusPill.classList.add("status-offline");
+    }
+  }
+
+  updateNetworkPill();
+  window.addEventListener("online", updateNetworkPill);
+  window.addEventListener("offline", updateNetworkPill);
+
+  // Register Offline Service Worker (relative path for GitHub Pages subpath compatibility)
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker
+        .register("./sw.js", { scope: "./" })
+        .catch((err) => console.warn("[PWA] ServiceWorker registration failed:", err));
+    });
+  }
+
+  // Capture Android / Chrome / Edge Install Prompt
+  const isStandalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true;
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    if (installBtn && !isStandalone) {
+      installBtn.classList.remove("hidden");
+    }
+  });
+
+  if (installBtn) {
+    installBtn.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      if (outcome === "accepted") {
+        installBtn.classList.add("hidden");
+      }
+    });
+  }
+
+  window.addEventListener("appinstalled", () => {
+    deferredPrompt = null;
+    if (installBtn) installBtn.classList.add("hidden");
+  });
+}
