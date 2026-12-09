@@ -5,7 +5,7 @@
  * - Generates a crisp, selectable-text A4 vector PDF (ideal for @amkcarvalue_bot!)
  * ============================================================================ */
 
-const DRAFT_STORAGE_KEY = "amk_field_report_draft_v1";
+const SESSION_DRAFT_KEY = "amk_active_session_draft";
 
 const FORM_SCHEMA = [
   {
@@ -137,8 +137,18 @@ function formatDateLong(iso) {
   return `${months[mIdx]} ${String(day).padStart(2, "0")}, ${parts[0]}`;
 }
 
+function getDefaultFieldValue(f) {
+  if (f.defaultValue) return f.defaultValue;
+  if (f.type === "date") return getTodayISO();
+  if (f.id === "inspection_time") return getCurrentTime12h();
+  return "";
+}
+
 const _SESSION_NONCE = Math.random().toString(36).slice(2, 8);
-const _NO_AUTOFILL_ATTRS = 'autocomplete="off" autocorrect="off" spellcheck="false"';
+// `readonly` until touch/focus stops Chrome Desktop & Android from attaching autofill history popups!
+const _NO_AUTOFILL_TEXT_ATTRS =
+  'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-autocomplete="none" readonly onfocus="this.removeAttribute(\'readonly\')" onpointerdown="this.removeAttribute(\'readonly\')" ontouchstart="this.removeAttribute(\'readonly\')"';
+const _NO_AUTOFILL_DATE_ATTRS = 'autocomplete="off"';
 
 function renderForm() {
   const container = document.getElementById("formSections");
@@ -171,10 +181,11 @@ function renderForm() {
       if (f.type === "text" || f.type === "date") {
         const inputType = f.type === "date" ? "date" : "text";
         const imode = f.inputMode ? `inputmode="${f.inputMode}"` : "";
-        const val = f.defaultValue || (f.type === "date" ? getTodayISO() : f.id === "inspection_time" ? getCurrentTime12h() : "");
-        controlHtml = `<input type="${inputType}" id="inp_${f.id}" name="nofill_${f.id}_${_SESSION_NONCE}" class="text-input" placeholder="${f.placeholder || ""}" value="${val}" ${imode} ${_NO_AUTOFILL_ATTRS} />`;
+        const extraAttrs = f.type === "date" ? _NO_AUTOFILL_DATE_ATTRS : _NO_AUTOFILL_TEXT_ATTRS;
+        const val = getDefaultFieldValue(f);
+        controlHtml = `<input type="${inputType}" id="inp_${f.id}" name="nofill_${f.id}_${_SESSION_NONCE}" class="text-input" placeholder="${f.placeholder || ""}" value="${val}" ${imode} ${extraAttrs} />`;
       } else if (f.type === "textarea") {
-        controlHtml = `<textarea id="inp_${f.id}" name="nofill_${f.id}_${_SESSION_NONCE}" class="textarea-input" placeholder="${f.placeholder || ""}" ${_NO_AUTOFILL_ATTRS}></textarea>`;
+        controlHtml = `<textarea id="inp_${f.id}" name="nofill_${f.id}_${_SESSION_NONCE}" class="textarea-input" placeholder="${f.placeholder || ""}" ${_NO_AUTOFILL_TEXT_ATTRS}></textarea>`;
       } else if (f.type === "radio" || f.type === "checkbox") {
         const isMulti = f.type === "checkbox";
         const allOpts = [...f.options, "Other"];
@@ -195,7 +206,7 @@ function renderForm() {
             ${pills}
           </div>
           <div class="other-input-wrap" id="other_wrap_${f.id}">
-            <input type="text" id="other_inp_${f.id}" name="nofill_other_${f.id}_${_SESSION_NONCE}" class="text-input other-input" placeholder="Specify other value for ${f.label}..." ${_NO_AUTOFILL_ATTRS} />
+            <input type="text" id="other_inp_${f.id}" name="nofill_other_${f.id}_${_SESSION_NONCE}" class="text-input other-input" placeholder="Specify other value for ${f.label}..." ${_NO_AUTOFILL_TEXT_ATTRS} />
           </div>
         `;
       } else if (f.type === "tires") {
@@ -206,7 +217,7 @@ function renderForm() {
                 (n) => `
               <div class="tire-box">
                 <label for="inp_tire_${n}">Tier ${n}</label>
-                <input type="text" id="inp_tire_${n}" name="nofill_tire_${n}_${_SESSION_NONCE}" class="text-input" placeholder="e.g. 2023" inputmode="numeric" ${_NO_AUTOFILL_ATTRS} />
+                <input type="text" id="inp_tire_${n}" name="nofill_tire_${n}_${_SESSION_NONCE}" class="text-input" placeholder="e.g. 2023" inputmode="numeric" ${_NO_AUTOFILL_TEXT_ATTRS} />
               </div>
             `
               )
@@ -218,11 +229,11 @@ function renderForm() {
           <div class="price-grid">
             <div>
               <label class="opt-tag" style="display:block;margin:0 0 4px 0;font-weight:600;color:#334155;" for="inp_max_price">Maximum Price (BDT)</label>
-              <input type="text" id="inp_max_price" name="nofill_max_price_${_SESSION_NONCE}" class="text-input" placeholder="e.g. 35,00,000" ${_NO_AUTOFILL_ATTRS} />
+              <input type="text" id="inp_max_price" name="nofill_max_price_${_SESSION_NONCE}" class="text-input" placeholder="e.g. 35,00,000" ${_NO_AUTOFILL_TEXT_ATTRS} />
             </div>
             <div>
               <label class="opt-tag" style="display:block;margin:0 0 4px 0;font-weight:600;color:#334155;" for="inp_assessed_price">Assessed Price (BDT)</label>
-              <input type="text" id="inp_assessed_price" name="nofill_assessed_price_${_SESSION_NONCE}" class="text-input" placeholder="e.g. 33,50,000" ${_NO_AUTOFILL_ATTRS} />
+              <input type="text" id="inp_assessed_price" name="nofill_assessed_price_${_SESSION_NONCE}" class="text-input" placeholder="e.g. 33,50,000" ${_NO_AUTOFILL_TEXT_ATTRS} />
             </div>
           </div>
         `;
@@ -241,11 +252,101 @@ function renderForm() {
     container.appendChild(card);
   });
 
-  // Always start with a completely fresh blank form on every app launch (clear any old cached draft)
+  // Purge permanent localStorage so closed apps NEVER keep old cars;
+  // restore ONLY active `sessionStorage` so temporarily switching to Camera/WhatsApp never loses work!
   try {
-    localStorage.removeItem(DRAFT_STORAGE_KEY);
+    localStorage.clear();
   } catch (_) {}
   bindEvents();
+  restoreActiveSession();
+  updateProgress();
+}
+
+function saveActiveSession() {
+  const data = {};
+  getAllFields().forEach((f) => {
+    data[f.id] = readFieldValue(f);
+  });
+  try {
+    sessionStorage.setItem(SESSION_DRAFT_KEY, JSON.stringify(data));
+  } catch (_) {}
+}
+
+function restoreActiveSession() {
+  let raw = null;
+  try {
+    raw = sessionStorage.getItem(SESSION_DRAFT_KEY);
+  } catch (_) {}
+  if (!raw) return;
+  let data = null;
+  try {
+    data = JSON.parse(raw);
+  } catch (_) {
+    return;
+  }
+  if (!data || typeof data !== "object") return;
+
+  getAllFields().forEach((f) => {
+    const v = data[f.id];
+    if (v === undefined || v === null) return;
+    if (f.type === "text" || f.type === "date" || f.type === "textarea") {
+      const el = document.getElementById(`inp_${f.id}`);
+      if (el && v) el.value = v;
+    } else if (f.type === "radio" && v.selected) {
+      const inp = document.querySelector(`input[name="${f.id}"][value="${CSS.escape(v.selected)}"]`);
+      if (inp) inp.checked = true;
+      const oi = document.getElementById(`other_inp_${f.id}`);
+      if (oi && v.otherText) oi.value = v.otherText;
+      syncOptionVisuals(f.id);
+    } else if (f.type === "checkbox" && Array.isArray(v.selected)) {
+      v.selected.forEach((s) => {
+        const inp = document.querySelector(`input[name="${f.id}"][value="${CSS.escape(s)}"]`);
+        if (inp) inp.checked = true;
+      });
+      const oi = document.getElementById(`other_inp_${f.id}`);
+      if (oi && v.otherText) oi.value = v.otherText;
+      syncOptionVisuals(f.id);
+    } else if (f.type === "tires" && Array.isArray(v)) {
+      v.forEach((yr, idx) => {
+        const el = document.getElementById(`inp_tire_${idx + 1}`);
+        if (el && yr) el.value = yr;
+      });
+    } else if (f.type === "prices" && typeof v === "object") {
+      if (v.max) document.getElementById("inp_max_price").value = v.max;
+      if (v.assessed) document.getElementById("inp_assessed_price").value = v.assessed;
+    }
+  });
+}
+
+function clearAllFormInputs() {
+  try {
+    localStorage.clear();
+    sessionStorage.removeItem(SESSION_DRAFT_KEY);
+  } catch (_) {}
+  const fEl = document.getElementById("fieldReportForm");
+  if (fEl) {
+    fEl.reset();
+    fEl.querySelectorAll("input, textarea").forEach((el) => {
+      if (el.type === "radio" || el.type === "checkbox") {
+        el.checked = false;
+      } else {
+        el.value = "";
+      }
+    });
+    // Restore the 3 permanent defaults (Today's Date, Current Time, AMK Associates Limited)
+    getAllFields().forEach((f) => {
+      if (f.type === "text" || f.type === "date") {
+        const defVal = getDefaultFieldValue(f);
+        if (defVal) {
+          const el = document.getElementById(`inp_${f.id}`);
+          if (el) el.value = defVal;
+        }
+      }
+    });
+    fEl.querySelectorAll(".opt-btn.selected").forEach((el) => el.classList.remove("selected"));
+    fEl.querySelectorAll(".other-input-wrap.visible").forEach((el) => el.classList.remove("visible"));
+    fEl.querySelectorAll(".field-row.invalid").forEach((el) => el.classList.remove("invalid"));
+  }
   updateProgress();
 }
 
@@ -285,6 +386,7 @@ function bindEvents() {
         clearRowInvalid(row.dataset.fieldId);
       }
     }
+    saveActiveSession();
     updateProgress();
   });
 
@@ -294,34 +396,16 @@ function bindEvents() {
     if (row && row.dataset.fieldId) {
       clearRowInvalid(row.dataset.fieldId);
     }
+    saveActiveSession();
     updateProgress();
   });
 
   form.addEventListener("submit", handleSubmit);
 
   document.getElementById("resetBtn").addEventListener("click", () => {
-    if (!confirm("Clear ALL entered data and start a completely fresh Field Report?")) return;
-    try {
-      localStorage.removeItem(DRAFT_STORAGE_KEY);
-    } catch (_) {}
     document.getElementById("errorBanner").classList.add("hidden");
     document.getElementById("successBanner").classList.add("hidden");
-
-    const fEl = document.getElementById("fieldReportForm");
-    if (fEl) {
-      fEl.reset();
-      fEl.querySelectorAll("input, textarea").forEach((el) => {
-        if (el.type === "radio" || el.type === "checkbox") {
-          el.checked = false;
-        } else {
-          el.value = "";
-        }
-      });
-      fEl.querySelectorAll(".opt-btn.selected").forEach((el) => el.classList.remove("selected"));
-      fEl.querySelectorAll(".other-input-wrap.visible").forEach((el) => el.classList.remove("visible"));
-      fEl.querySelectorAll(".field-row.invalid").forEach((el) => el.classList.remove("invalid"));
-    }
-    updateProgress();
+    clearAllFormInputs();
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
@@ -419,62 +503,6 @@ function updateProgress() {
   bar.style.background = pct === 100 ? "#22c55e" : "#38bdf8";
 }
 
-function saveDraft() {
-  const data = {};
-  getAllFields().forEach((f) => {
-    data[f.id] = readFieldValue(f);
-  });
-  try {
-    localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(data));
-  } catch (_) {}
-}
-
-function restoreDraft() {
-  let raw = null;
-  try {
-    raw = localStorage.getItem(DRAFT_STORAGE_KEY);
-  } catch (_) {}
-  if (!raw) return;
-  let data = null;
-  try {
-    data = JSON.parse(raw);
-  } catch (_) {
-    return;
-  }
-  if (!data || typeof data !== "object") return;
-
-  getAllFields().forEach((f) => {
-    const v = data[f.id];
-    if (v === undefined || v === null) return;
-    if (f.type === "text" || f.type === "date" || f.type === "textarea") {
-      const el = document.getElementById(`inp_${f.id}`);
-      if (el && v) el.value = v;
-    } else if (f.type === "radio" && v.selected) {
-      const inp = document.querySelector(`input[name="${f.id}"][value="${CSS.escape(v.selected)}"]`);
-      if (inp) inp.checked = true;
-      const oi = document.getElementById(`other_inp_${f.id}`);
-      if (oi && v.otherText) oi.value = v.otherText;
-      syncOptionVisuals(f.id);
-    } else if (f.type === "checkbox" && Array.isArray(v.selected)) {
-      v.selected.forEach((s) => {
-        const inp = document.querySelector(`input[name="${f.id}"][value="${CSS.escape(s)}"]`);
-        if (inp) inp.checked = true;
-      });
-      const oi = document.getElementById(`other_inp_${f.id}`);
-      if (oi && v.otherText) oi.value = v.otherText;
-      syncOptionVisuals(f.id);
-    } else if (f.type === "tires" && Array.isArray(v)) {
-      v.forEach((yr, idx) => {
-        const el = document.getElementById(`inp_tire_${idx + 1}`);
-        if (el && yr) el.value = yr;
-      });
-    } else if (f.type === "prices" && typeof v === "object") {
-      if (v.max) document.getElementById("inp_max_price").value = v.max;
-      if (v.assessed) document.getElementById("inp_assessed_price").value = v.assessed;
-    }
-  });
-}
-
 function handleSubmit(e) {
   e.preventDefault();
   document.querySelectorAll(".field-row.invalid").forEach((r) => r.classList.remove("invalid"));
@@ -521,7 +549,8 @@ function handleSubmit(e) {
   errBanner.classList.add("hidden");
   try {
     const filename = generateFieldReportPDF();
-    document.getElementById("successMsg").textContent = `Downloaded "${filename}" — all fields verified and ready for upload.`;
+    clearAllFormInputs();
+    document.getElementById("successMsg").textContent = `Downloaded "${filename}" — Form automatically cleared and ready for the next vehicle.`;
     okBanner.classList.remove("hidden");
     window.scrollTo({ top: 0, behavior: "smooth" });
   } catch (err) {
@@ -817,13 +846,6 @@ document.addEventListener("DOMContentLoaded", () => {
   initPWA();
 });
 
-// Ensure mobile bfcache restores never keep stale data from a previous session
-window.addEventListener("pageshow", (e) => {
-  if (e.persisted) {
-    renderForm();
-  }
-});
-
 /* ============================================================================
  * 5. OFFLINE PWA ENGINE (Service Worker + Install App Button + Network Pill)
  * ============================================================================ */
@@ -853,7 +875,10 @@ function initPWA() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
       navigator.serviceWorker
-        .register("./sw.js", { scope: "./" })
+        .register("./sw.js?v=5", { scope: "./" })
+        .then((reg) => {
+          if (navigator.onLine) reg.update().catch(() => {});
+        })
         .catch((err) => console.warn("[PWA] ServiceWorker registration failed:", err));
     });
   }

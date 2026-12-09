@@ -1,9 +1,10 @@
 /* ============================================================================
- * AMK Field Report — Offline-First PWA Service Worker
- * Works on GitHub Pages root OR subpath (/repo-name/) with 100% offline PDF support.
+ * AMK Field Report — Offline-First PWA Service Worker (v3)
+ * - Network-First for HTML/JS/CSS/Manifest (instant updates when online, 100% works offline!)
+ * - Cache-First for heavy immutable vendor jsPDF libraries & app icons.
  * ============================================================================ */
 
-const CACHE_NAME = "amk-field-report-pwa-v2";
+const CACHE_NAME = "amk-field-report-pwa-v5";
 
 const PRECACHE_ASSETS = [
   "./",
@@ -47,47 +48,50 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) {
-    // External resources (e.g. Google Fonts) — try network, ignore cleanly if offline
+    event.respondWith(fetch(req).catch(() => caches.match(req)));
+    return;
+  }
+
+  // Immutable vendor libs & icons: Cache-First for instant speed
+  const isImmutable =
+    url.pathname.includes("/vendor/") || url.pathname.includes("/icons/");
+
+  if (isImmutable) {
     event.respondWith(
-      fetch(req).catch(() => caches.match(req))
+      caches.match(req, { ignoreSearch: true }).then(
+        (cached) =>
+          cached ||
+          fetch(req).then((res) => {
+            if (res && res.status === 200) {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+            }
+            return res;
+          })
+      )
     );
     return;
   }
 
-  // Navigation requests (opening the app / refreshing): Network-First, instant Offline fallback
-  if (req.mode === "navigate") {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res && res.status === 200) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put("./index.html", copy));
-          }
-          return res;
-        })
-        .catch(() =>
-          caches.match("./index.html", { ignoreSearch: true }).then(
-            (cached) => cached || caches.match("./", { ignoreSearch: true })
-          )
-        )
-    );
-    return;
-  }
-
-  // Local assets (CSS, JS, jsPDF vendor libs, icons, manifest): Cache-First + background refresh
+  // App code (index.html, app.js, styles.css, manifest.json):
+  // Network-First so updates apply immediately when online, with instant Offline Cache fallback!
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => {
-      const networkFetch = fetch(req)
-        .then((res) => {
-          if (res && res.status === 200) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => cached);
-
-      return cached || networkFetch;
-    })
+    fetch(req, { cache: "no-cache" })
+      .then((res) => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          const cacheKey = req.mode === "navigate" ? "./index.html" : req;
+          caches.open(CACHE_NAME).then((c) => c.put(cacheKey, copy));
+        }
+        return res;
+      })
+      .catch(() => {
+        if (req.mode === "navigate") {
+          return caches
+            .match("./index.html", { ignoreSearch: true })
+            .then((c) => c || caches.match("./", { ignoreSearch: true }));
+        }
+        return caches.match(req, { ignoreSearch: true });
+      })
   );
 });
