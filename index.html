@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=11" />
   <script>
     // 1. Capture `beforeinstallprompt` immediately in <head> so fast cached loads NEVER miss it!
     window.__amkDeferredPrompt = null;
@@ -46,10 +46,13 @@
         return;
       }
       docEl.classList.add("amk-is-app");
-      var isTouchPhone =
-        (navigator.maxTouchPoints > 0 || "ontouchstart" in window) &&
-        Math.min(window.screen.width, window.screen.height) <= 580;
-      if (!isTouchPhone) {
+
+      // IMPORTANT: In Chrome Android "Desktop site" mode, `screen.width` is spoofed to 980/1080!
+      // So detect handheld touch phones via `(pointer: coarse)` / `(hover: none)` instead of `screen.width <= 580`!
+      var isCoarseTouch =
+        window.matchMedia("(pointer: coarse)").matches ||
+        (window.matchMedia("(hover: none)").matches && (navigator.maxTouchPoints > 0 || "ontouchstart" in window));
+      if (!isCoarseTouch) {
         __amkCurrentZoom = 1;
         docEl.classList.remove("amk-forced-mobile");
         docEl.style.zoom = "";
@@ -64,24 +67,17 @@
       }
       __amkLastOrientKey = orientKey;
 
-      var portraitW = Math.min(window.screen.width, window.screen.height);
-      var landW = Math.max(window.screen.width, window.screen.height);
-      var targetW = isLandscape ? Math.min(landW, 680) : (portraitW >= 280 ? portraitW : 390);
+      // Compute true mobile CSS width even when Chrome Desktop-site spoofs screen.width to 980 or 1080
+      var rawMinScreen = Math.min(window.screen.width || 390, window.screen.height || 800);
+      var portraitW = (rawMinScreen >= 280 && rawMinScreen <= 540) ? rawMinScreen : 390;
+      var targetW = isLandscape ? Math.min(Math.round(portraitW * 1.65), 640) : portraitW;
 
-      // Layer 1: Set explicit numeric pixel width on viewport meta (bypasses `device-width -> 980` substitution)
-      var vpMeta = document.getElementById("amkViewportMeta");
-      if (vpMeta) {
-        var desiredVp = "width=" + Math.round(targetW) + ", initial-scale=1.0, maximum-scale=1.0";
-        if (vpMeta.getAttribute("content") !== desiredVp) {
-          vpMeta.setAttribute("content", desiredVp);
-        }
-      }
-
-      // Layer 2: Compute raw layout width without flickering zoom during typing
-      var clientW = docEl.clientWidth || window.innerWidth || 390;
+      // Measure raw layout width (980px when Chrome Android Desktop site is enabled!)
+      var clientW = docEl.clientWidth || window.innerWidth || 0;
+      if (!clientW) return;
       var rawLayoutW = Math.round(clientW * (__amkCurrentZoom || 1));
 
-      if (rawLayoutW > targetW + 90) {
+      if (rawLayoutW > targetW + 120) {
         var zoomFactor = rawLayoutW / targetW;
         __amkCurrentZoom = zoomFactor;
         docEl.style.zoom = zoomFactor.toFixed(4);
@@ -94,6 +90,9 @@
     };
 
     window.__amkApplyAppMobileLock(true);
+    window.addEventListener("load", function () {
+      window.__amkApplyAppMobileLock(true);
+    });
     window.addEventListener("resize", function () {
       window.__amkApplyAppMobileLock(false);
     });
@@ -107,7 +106,7 @@
       if ("caches" in window) {
         caches.keys().then(function (keys) {
           var stale = keys.filter(function (k) {
-            return k.indexOf("amk-field-report-pwa-") === 0 && k !== "amk-field-report-pwa-v7";
+            return k.indexOf("amk-field-report-pwa-") === 0 && k !== "amk-field-report-pwa-v8";
           });
           if (stale.length > 0) {
             Promise.all(stale.map(function (k) { return caches.delete(k); })).then(function () {
@@ -207,6 +206,6 @@
   <!-- Local bundled jsPDF + AutoTable for 100% OFFLINE selectable-text A4 PDF generation -->
   <script src="vendor/jspdf.umd.min.js"></script>
   <script src="vendor/jspdf.plugin.autotable.min.js"></script>
-  <script src="app.js?v=10"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>
