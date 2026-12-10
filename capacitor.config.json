@@ -1,0 +1,8 @@
+{
+  "appId": "com.amk.fieldreport",
+  "appName": "AMK Report",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#f3f6fb"
+  }
+}

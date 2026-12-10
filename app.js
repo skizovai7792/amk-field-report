@@ -838,8 +838,45 @@ function generateFieldReportPDF() {
   const safeBrand = (vals.vehicle_brand || "Vehicle").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 32);
   const safeDate = (vals.inspection_date || getTodayISO()).replace(/[^0-9\-]/g, "");
   const filename = `Field_Report_${safeBrand}_${safeDate}.pdf`;
-  doc.save(filename);
+  if (isNativeApp()) {
+    saveNativePdf(doc, filename);
+  } else {
+    doc.save(filename);
+  }
   return filename;
+}
+
+/* Native APK (Capacitor WebView): browser download not work, so save file + open share sheet */
+function isNativeApp() {
+  return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+}
+
+function getNativePlugin(name) {
+  const C = window.Capacitor;
+  if (C.Plugins && C.Plugins[name]) return C.Plugins[name];
+  return C.registerPlugin ? C.registerPlugin(name) : null;
+}
+
+async function saveNativePdf(doc, filename) {
+  try {
+    const FS = getNativePlugin("Filesystem");
+    const Share = getNativePlugin("Share");
+    const base64 = doc.output("datauristring").split(",")[1];
+
+    // 1. Keep a copy in phone Documents folder (best effort)
+    try {
+      await FS.writeFile({ path: "AMK Field Reports/" + filename, data: base64, directory: "DOCUMENTS", recursive: true });
+    } catch (e) {
+      console.warn("[APK] Documents save failed:", e);
+    }
+
+    // 2. Open share sheet (Save to Files / Drive / WhatsApp / Email)
+    const res = await FS.writeFile({ path: filename, data: base64, directory: "CACHE" });
+    await Share.share({ title: filename, files: [res.uri], dialogTitle: "Save / Share PDF" });
+  } catch (err) {
+    console.error("[APK] PDF save failed:", err);
+    alert("PDF save failed: " + (err && err.message ? err.message : err));
+  }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -898,7 +935,7 @@ function initPWA() {
   window.addEventListener("amk-install-ready", syncInstallButtonVisibility);
 
   // Register Offline Service Worker (relative path for GitHub Pages subpath compatibility)
-  if ("serviceWorker" in navigator) {
+  if ("serviceWorker" in navigator && !isNativeApp()) {
     window.addEventListener("load", () => {
       navigator.serviceWorker
         .register("./sw.js", { scope: "./" })
